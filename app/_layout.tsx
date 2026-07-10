@@ -1,5 +1,9 @@
 import { Stack } from "expo-router";
 
+import { configureNotificationHandler } from "@/notifications/notifications";
+
+configureNotificationHandler();
+
 export default function RootLayout() {
   return (
     <Stack>

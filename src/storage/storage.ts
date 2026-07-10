@@ -11,8 +11,12 @@ export const STORAGE_KEYS = {
   NOTIFICATION_SETTINGS: "pocket_gremlin.notification_settings",
 } as const;
 
-function notImplemented(): never {
-  throw new Error("Storage is not implemented yet.");
+async function readStorageItem(key: string): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(key);
+  } catch {
+    throw new Error("Failed to read local data.");
+  }
 }
 
 function isPetState(value: unknown): value is PetState {
@@ -50,15 +54,23 @@ function isPetState(value: unknown): value is PetState {
 }
 
 export async function loadPetState(): Promise<PetState> {
-  try {
-    const storedPet = await AsyncStorage.getItem(STORAGE_KEYS.PET_STATE);
-    if (storedPet === null) return createDefaultPet();
-
-    const parsedPet: unknown = JSON.parse(storedPet);
-    return isPetState(parsedPet) ? parsedPet : createDefaultPet();
-  } catch {
-    return createDefaultPet();
+  const storedPet = await readStorageItem(STORAGE_KEYS.PET_STATE);
+  if (storedPet === null) {
+    const defaultPet = createDefaultPet();
+    await savePetState(defaultPet);
+    return defaultPet;
   }
+
+  try {
+    const parsedPet: unknown = JSON.parse(storedPet);
+    if (isPetState(parsedPet)) return parsedPet;
+  } catch {
+    // Replace unreadable JSON with a valid default pet below.
+  }
+
+  const defaultPet = createDefaultPet();
+  await savePetState(defaultPet);
+  return defaultPet;
 }
 
 export async function savePetState(pet: PetState): Promise<void> {
@@ -112,10 +124,10 @@ function getRecentEvents(events: PetEvent[]): PetEvent[] {
 }
 
 export async function loadPetEvents(): Promise<PetEvent[]> {
-  try {
-    const storedEvents = await AsyncStorage.getItem(STORAGE_KEYS.PET_EVENTS);
-    if (storedEvents === null) return [];
+  const storedEvents = await readStorageItem(STORAGE_KEYS.PET_EVENTS);
+  if (storedEvents === null) return [];
 
+  try {
     const parsedEvents: unknown = JSON.parse(storedEvents);
     if (!Array.isArray(parsedEvents)) return [];
 
@@ -156,10 +168,10 @@ function isAccessory(value: unknown): value is Accessory {
 }
 
 export async function loadAccessories(): Promise<Accessory[]> {
-  try {
-    const storedAccessories = await AsyncStorage.getItem(STORAGE_KEYS.ACCESSORIES);
-    if (storedAccessories === null) return getAccessoriesForPet();
+  const storedAccessories = await readStorageItem(STORAGE_KEYS.ACCESSORIES);
+  if (storedAccessories === null) return getAccessoriesForPet();
 
+  try {
     const parsedAccessories: unknown = JSON.parse(storedAccessories);
     if (!Array.isArray(parsedAccessories)) return getAccessoriesForPet();
 
@@ -180,10 +192,54 @@ export async function saveAccessories(accessories: Accessory[]): Promise<void> {
   }
 }
 
-export async function loadNotificationSettings(): Promise<NotificationSettings | null> {
-  return notImplemented();
+function isNotificationSettings(value: unknown): value is NotificationSettings {
+  if (typeof value !== "object" || value === null) return false;
+
+  const settings = value as Record<string, unknown>;
+  return (
+    typeof settings.enabled === "boolean" &&
+    typeof settings.hour === "number" &&
+    Number.isInteger(settings.hour) &&
+    settings.hour >= 0 &&
+    settings.hour <= 23 &&
+    typeof settings.minute === "number" &&
+    Number.isInteger(settings.minute) &&
+    settings.minute >= 0 &&
+    settings.minute <= 59
+  );
 }
 
-export async function saveNotificationSettings(_settings: NotificationSettings): Promise<void> {
-  return notImplemented();
+export async function loadNotificationSettings(): Promise<NotificationSettings> {
+  const defaultSettings: NotificationSettings = {
+    enabled: false,
+    hour: 19,
+    minute: 0,
+  };
+
+  const storedSettings = await readStorageItem(STORAGE_KEYS.NOTIFICATION_SETTINGS);
+  if (storedSettings === null) return defaultSettings;
+
+  try {
+    const parsedSettings: unknown = JSON.parse(storedSettings);
+    return isNotificationSettings(parsedSettings) ? parsedSettings : defaultSettings;
+  } catch {
+    return defaultSettings;
+  }
+}
+
+export async function saveNotificationSettings(
+  settings: NotificationSettings,
+): Promise<void> {
+  if (!isNotificationSettings(settings)) {
+    throw new Error("Invalid notification settings.");
+  }
+
+  try {
+    await AsyncStorage.setItem(
+      STORAGE_KEYS.NOTIFICATION_SETTINGS,
+      JSON.stringify(settings),
+    );
+  } catch {
+    throw new Error("Failed to save notification settings.");
+  }
 }

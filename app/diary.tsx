@@ -6,13 +6,18 @@ import { loadPetEvents } from "@/storage/storage";
 
 export default function DiaryScreen() {
   const [events, setEvents] = useState<PetEvent[] | null>(null);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     let isMounted = true;
 
     async function initializeEvents() {
-      const storedEvents = await loadPetEvents();
-      if (isMounted) setEvents(storedEvents.slice(0, 50));
+      try {
+        const storedEvents = await loadPetEvents();
+        if (isMounted) setEvents(storedEvents.slice(0, 50));
+      } catch {
+        if (isMounted) setLoadError("無法讀取本機日記。");
+      }
     }
 
     void initializeEvents();
@@ -27,7 +32,11 @@ export default function DiaryScreen() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: 24, gap: 12 }}
     >
-      {events === null ? (
+      {loadError ? (
+        <Text selectable style={{ color: "#666" }}>
+          {loadError}
+        </Text>
+      ) : events === null ? (
         <Text selectable style={{ color: "#666" }}>
           載入日記中…
         </Text>

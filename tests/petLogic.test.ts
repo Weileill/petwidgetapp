@@ -92,6 +92,14 @@ test("getPetMoodState follows state thresholds", () => {
   assert.equal(getPetMoodState(pet, new Date(2026, 6, 10, 23)), "sleeping");
 });
 
+test("pet actions can temporarily use an awake mood at night", () => {
+  const pet = createPet();
+  const night = new Date(2026, 6, 10, 23);
+
+  assert.equal(playWithPet(pet, night).pet.currentMoodState, "happy");
+  assert.equal(getPetMoodState(pet, night), "sleeping");
+});
+
 test("getRandomDialogue returns a local dialogue for each mood state", () => {
   for (const state of Object.keys(PET_DIALOGUES) as (keyof typeof PET_DIALOGUES)[]) {
     assert.ok(PET_DIALOGUES[state].length >= 8);

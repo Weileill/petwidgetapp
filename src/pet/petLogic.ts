@@ -32,7 +32,20 @@ export function createDefaultPet(): PetState {
   };
 }
 
-function finalizePet(pet: PetState, previousLevel: number, now: Date): PetState {
+function getAwakeMoodState(pet: PetState): PetMoodState {
+  if (pet.hunger <= 25) return "hungry";
+  if (pet.energy <= 20) return "tired";
+  if (pet.mood <= 25) return "angry";
+  if (pet.mood >= 80 && pet.hunger >= 60) return "happy";
+  return "normal";
+}
+
+function finalizePet(
+  pet: PetState,
+  previousLevel: number,
+  now: Date,
+  isInteraction = false,
+): PetState {
   const level = calculateLevel(pet.bond);
   const updatedPet = {
     ...pet,
@@ -43,7 +56,11 @@ function finalizePet(pet: PetState, previousLevel: number, now: Date): PetState 
   return {
     ...updatedPet,
     currentMoodState:
-      level > previousLevel ? "level_up" : getPetMoodState(updatedPet, now),
+      level > previousLevel
+        ? "level_up"
+        : isInteraction
+          ? getAwakeMoodState(updatedPet)
+          : getPetMoodState(updatedPet, now),
   };
 }
 
@@ -80,6 +97,7 @@ export function feedPet(pet: PetState, now: Date): PetActionResult {
       },
       pet.level,
       now,
+      true,
     ),
     eventMessage: "皮皮吃飽了一點。",
   };
@@ -106,6 +124,7 @@ export function playWithPet(pet: PetState, now: Date): PetActionResult {
       },
       pet.level,
       now,
+      true,
     ),
     eventMessage: "皮皮玩得很開心。",
   };
@@ -132,6 +151,7 @@ export function restPet(pet: PetState, now: Date): PetActionResult {
       },
       pet.level,
       now,
+      true,
     ),
     eventMessage: "皮皮休息了一會。",
   };
@@ -149,11 +169,7 @@ export function getPetMoodState(pet: PetState, now: Date): PetMoodState {
   const hour = now.getHours();
 
   if (hour >= 23 || hour < 6) return "sleeping";
-  if (pet.hunger <= 25) return "hungry";
-  if (pet.energy <= 20) return "tired";
-  if (pet.mood <= 25) return "angry";
-  if (pet.mood >= 80 && pet.hunger >= 60) return "happy";
-  return "normal";
+  return getAwakeMoodState(pet);
 }
 
 export function getRandomDialogue(state: PetMoodState): string {

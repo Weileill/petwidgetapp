@@ -1,12 +1,19 @@
 import { Link, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import PetSprite from "@/components/PetSprite";
 import { createPetEvent } from "@/pet/petEvents";
-import { feedPet, getRandomDialogue, playWithPet, restPet } from "@/pet/petLogic";
+import {
+  applyTimeDecay,
+  feedPet,
+  getRandomDialogue,
+  playWithPet,
+  restPet,
+} from "@/pet/petLogic";
 import type { PetEventType, PetState } from "@/pet/petTypes";
 import { addPetEvent, loadPetState, savePetState } from "@/storage/storage";
+import { syncPetWidget } from "@/widgets/widgetSync";
 
 type PetAction = (pet: PetState, now: Date) => {
   pet: PetState;
@@ -26,20 +33,73 @@ export default function HomeScreen() {
   const [pet, setPet] = useState<PetState | null>(null);
   const [dialogue, setDialogue] = useState("小怪物正在等待第一個互動。");
   const [isSaving, setIsSaving] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [petAnimationTrigger, setPetAnimationTrigger] = useState(0);
+  const dialogueTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasAppliedInitialDecay = useRef(false);
+
+  function clearDialogueTimeout() {
+    if (dialogueTimeout.current !== null) {
+      clearTimeout(dialogueTimeout.current);
+      dialogueTimeout.current = null;
+    }
+  }
+
+  function showTemporaryDialogue(message: string) {
+    clearDialogueTimeout();
+    setDialogue(message);
+    dialogueTimeout.current = setTimeout(() => {
+      setDialogue("小怪物正在等待第一個互動。");
+      dialogueTimeout.current = null;
+    }, 2500);
+  }
+
+  function showPersistentDialogue(message: string) {
+    clearDialogueTimeout();
+    setDialogue(message);
+  }
 
   useFocusEffect(
     useCallback(() => {
       let isMounted = true;
 
       async function initializePet() {
-        const loadedPet = await loadPetState();
-        if (isMounted) setPet(loadedPet);
+        try {
+          const loadedPet = await loadPetState();
+          if (!isMounted) return;
+          setLoadError("");
+
+          if (hasAppliedInitialDecay.current) {
+            setPet(loadedPet);
+            syncPetWidget(loadedPet);
+            return;
+          }
+
+          hasAppliedInitialDecay.current = true;
+          const updatedPet = applyTimeDecay(loadedPet, new Date());
+
+          try {
+            await savePetState(updatedPet);
+            if (isMounted) {
+              setPet(updatedPet);
+              syncPetWidget(updatedPet);
+            }
+          } catch {
+            if (isMounted) {
+              setPet(loadedPet);
+              showPersistentDialogue("狀態更新失敗，請再試一次。");
+            }
+          }
+        } catch {
+          if (isMounted) setLoadError("無法讀取本機寵物資料。");
+        }
       }
 
       void initializePet();
 
       return () => {
         isMounted = false;
+        clearDialogueTimeout();
       };
     }, []),
   );
@@ -51,7 +111,11 @@ export default function HomeScreen() {
     const now = new Date();
     const result = action(pet, now);
     setPet(result.pet);
-    setDialogue(getRandomDialogue(result.pet.currentMoodState));
+    showTemporaryDialogue(
+      result.rejected
+        ? result.eventMessage
+        : getRandomDialogue(result.pet.currentMoodState),
+    );
     setIsSaving(true);
 
     let petWasSaved = false;
@@ -59,6 +123,7 @@ export default function HomeScreen() {
     try {
       await savePetState(result.pet);
       petWasSaved = true;
+      syncPetWidget(result.pet);
 
       if (!result.rejected) {
         await addPetEvent(createPetEvent(eventType, result.eventMessage, now));
@@ -75,10 +140,10 @@ export default function HomeScreen() {
       }
     } catch {
       if (petWasSaved) {
-        setDialogue("狀態已儲存，但日記記錄失敗。");
+        showPersistentDialogue("狀態已儲存，但日記記錄失敗。");
       } else {
         setPet(previousPet);
-        setDialogue("儲存失敗，請再試一次。");
+        showPersistentDialogue("儲存失敗，請再試一次。");
       }
     } finally {
       setIsSaving(false);
@@ -101,7 +166,7 @@ export default function HomeScreen() {
     >
       {pet === null ? (
         <Text selectable style={{ textAlign: "center", color: "#666" }}>
-          載入小怪物中…
+          {loadError || "載入小怪物中…"}
         </Text>
       ) : (
         <>
@@ -109,11 +174,15 @@ export default function HomeScreen() {
             <Pressable
               accessibilityLabel="點擊小怪物"
               accessibilityRole="button"
-              onPress={() => setDialogue(getRandomDialogue(pet.currentMoodState))}
+              onPress={() => {
+                setPetAnimationTrigger((trigger) => trigger + 1);
+                showTemporaryDialogue(getRandomDialogue(pet.currentMoodState));
+              }}
             >
               <PetSprite
                 moodState={pet.currentMoodState}
                 accessoryId={pet.equippedAccessoryId}
+                animationTrigger={petAnimationTrigger}
               />
             </Pressable>
             <Text selectable style={{ fontSize: 24, fontWeight: "700" }}>

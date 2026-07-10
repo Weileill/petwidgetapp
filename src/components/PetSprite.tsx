@@ -1,10 +1,12 @@
-import { Text, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Animated, Easing, Text } from "react-native";
 
 import type { PetMoodState } from "@/pet/petTypes";
 
 type PetSpriteProps = {
   moodState: PetMoodState;
   accessoryId?: string;
+  animationTrigger?: number;
 };
 
 const ACCESSORY_PLACEHOLDERS: Record<string, string | undefined> = {
@@ -30,12 +32,42 @@ const PLACEHOLDER_SPRITES: Record<
   weird: { emoji: "🤪", backgroundColor: "#d9f3e5" },
 };
 
-export default function PetSprite({ moodState, accessoryId = "default" }: PetSpriteProps) {
+export default function PetSprite({
+  moodState,
+  accessoryId = "default",
+  animationTrigger = 0,
+}: PetSpriteProps) {
   const placeholder = PLACEHOLDER_SPRITES[moodState];
   const accessoryPlaceholder = ACCESSORY_PLACEHOLDERS[accessoryId];
+  const scale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (animationTrigger === 0) return;
+
+    scale.stopAnimation();
+    scale.setValue(1);
+
+    const animation = Animated.sequence([
+      Animated.timing(scale, {
+        toValue: 1.12,
+        duration: 110,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(scale, {
+        toValue: 1,
+        duration: 140,
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ]);
+
+    animation.start();
+    return () => animation.stop();
+  }, [animationTrigger, scale]);
 
   return (
-    <View
+    <Animated.View
       style={{
         width: 96,
         height: 96,
@@ -44,6 +76,7 @@ export default function PetSprite({ moodState, accessoryId = "default" }: PetSpr
         borderRadius: 24,
         borderCurve: "continuous",
         backgroundColor: placeholder.backgroundColor,
+        transform: [{ scale }],
       }}
     >
       <Text style={{ fontSize: 64 }}>{placeholder.emoji}</Text>
@@ -52,6 +85,6 @@ export default function PetSprite({ moodState, accessoryId = "default" }: PetSpr
           {accessoryPlaceholder}
         </Text>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }

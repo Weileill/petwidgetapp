@@ -20,21 +20,25 @@ export default function WardrobeScreen() {
     let isMounted = true;
 
     async function initializeWardrobe() {
-      const [loadedPet, storedAccessories] = await Promise.all([
-        loadPetState(),
-        loadAccessories(),
-      ]);
-      const updatedAccessories = getAccessoriesForPet(storedAccessories, loadedPet);
-
       try {
-        await saveAccessories(updatedAccessories);
-      } catch {
-        if (isMounted) setMessage("配件解鎖狀態暫時無法儲存。");
-      }
+        const [loadedPet, storedAccessories] = await Promise.all([
+          loadPetState(),
+          loadAccessories(),
+        ]);
+        const updatedAccessories = getAccessoriesForPet(storedAccessories, loadedPet);
 
-      if (isMounted) {
-        setPet(loadedPet);
-        setAccessories(updatedAccessories);
+        try {
+          await saveAccessories(updatedAccessories);
+        } catch {
+          if (isMounted) setMessage("配件解鎖狀態暫時無法儲存。");
+        }
+
+        if (isMounted) {
+          setPet(loadedPet);
+          setAccessories(updatedAccessories);
+        }
+      } catch {
+        if (isMounted) setMessage("無法讀取本機衣櫃資料。");
       }
     }
 
@@ -122,7 +126,7 @@ export default function WardrobeScreen() {
     >
       {accessories === null || pet === null ? (
         <Text selectable style={{ color: "#666" }}>
-          載入衣櫃中…
+          {message || "載入衣櫃中…"}
         </Text>
       ) : (
         <>

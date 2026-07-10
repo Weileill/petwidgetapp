@@ -15,7 +15,25 @@
       "package": "com.pocketgremlin.app"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-notifications",
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": false,
+          "enablePushNotifications": false,
+          "groupIdentifier": "group.com.pocketgremlin.app",
+          "widgets": [
+            {
+              "name": "PetWidget",
+              "displayName": "Pocket Gremlin",
+              "description": "查看小怪物目前的狀態。",
+              "supportedFamilies": ["systemSmall"],
+              "android": null
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
