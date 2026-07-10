@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Pocket Gremlin",
+    "slug": "pocket-gremlin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "pocketgremlin",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pocketgremlin.app"
+    },
+    "android": {
+      "package": "com.pocketgremlin.app"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "f8923b69-1a0c-44bf-b5b5-9fb0e734b911"
+      }
+    }
+  }
+}
